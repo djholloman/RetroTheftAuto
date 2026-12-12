@@ -15,6 +15,14 @@ const WEAPONS = [
   { id: 'rpg', name: 'RPG LAUNCHER', cooldown: 1.1, speed: 680, damage: 150, spread: 0.02, count: 1, color: '#ff2a6d', radius: 5.5, explosive: true }
 ];
 
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
 class Bullet {
   constructor(x, y, angle, weapon, ownerType) {
     this.x = x;
@@ -40,7 +48,6 @@ class Bullet {
   }
 
   render(ctx) {
-    // Glowing moving dot with short tracer tail
     ctx.save();
     ctx.strokeStyle = this.color;
     ctx.lineWidth = this.radius * 1.4;
@@ -86,6 +93,20 @@ class Vehicle {
     this.questTarget = false;
   }
 
+  // Oriented bounding-box distance check so vehicle length & width both register hits accurately
+  containsPoint(px, py, padding = 10) {
+    const dx = px - this.x;
+    const dy = py - this.y;
+    const cos = Math.cos(-this.angle);
+    const sin = Math.sin(-this.angle);
+    const localX = dx * cos - dy * sin;
+    const localY = dx * sin + dy * cos;
+    return (
+      Math.abs(localX) <= this.w * 0.5 + padding &&
+      Math.abs(localY) <= this.h * 0.5 + padding
+    );
+  }
+
   update(dt, world, input, player, allVehicles) {
     if (this.destroyed) {
       this.speed *= 0.92;
@@ -119,7 +140,6 @@ class Vehicle {
       }
     } else if (this.driver === 'ai') {
       if (this.isPolice && player && player.wanted > 0) {
-        // Police chase logic
         const dx = player.x - this.x;
         const dy = player.y - this.y;
         const targetAngle = Math.atan2(dy, dx);
@@ -129,7 +149,6 @@ class Vehicle {
         this.angle += Math.sign(diff) * Math.min(Math.abs(diff), this.turnRate * 1.15 * dt);
         this.speed = Math.min(this.maxSpeed * 0.92, this.speed + this.accel * dt);
       } else {
-        // Civilian cruise AI
         this.speed = Math.min(185, this.speed + 220 * dt);
         this.aiTurnTimer -= dt;
         const lookAheadX = this.x + Math.cos(this.angle) * 58;
@@ -139,7 +158,6 @@ class Vehicle {
           this.speed *= 0.4;
         } else if (this.aiTurnTimer <= 0) {
           this.aiTurnTimer = 2 + Math.random() * 3;
-          // Turn cleanly at intersections
           const { roadWidth, cellSpan } = CITY_CONFIG;
           const modX = this.x % cellSpan;
           const modY = this.y % cellSpan;
@@ -149,7 +167,6 @@ class Vehicle {
         }
       }
     } else {
-      // Parked / empty vehicle friction
       this.speed *= Math.pow(0.05, dt);
     }
 
@@ -196,7 +213,7 @@ class Vehicle {
       this.hp = 0;
       this.destroyed = true;
       this.driver = null;
-      return true; // Exploded
+      return true;
     }
     return false;
   }
@@ -213,7 +230,7 @@ class Vehicle {
     // Body
     ctx.fillStyle = this.destroyed ? '#222428' : this.color;
     ctx.beginPath();
-    ctx.roundRect(-this.w / 2, -this.h / 2, this.w, this.h, 5);
+    drawRoundedRect(ctx, -this.w / 2, -this.h / 2, this.w, this.h, 5);
     ctx.fill();
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = '#090b10';
@@ -312,7 +329,6 @@ class Pedestrian {
         );
       }
     } else {
-      // Civilian sidewalk wander
       this.wanderTimer -= dt;
       if (this.wanderTimer <= 0) {
         this.wanderTimer = 1.5 + Math.random() * 3;
@@ -334,7 +350,6 @@ class Pedestrian {
     ctx.save();
     ctx.translate(this.x, this.y);
 
-    // Target beacon ring
     if (this.role === 'target') {
       ctx.strokeStyle = '#ff0055';
       ctx.lineWidth = 2;
@@ -344,19 +359,16 @@ class Pedestrian {
     }
 
     ctx.rotate(this.angle);
-    // Shoulders
     ctx.fillStyle = this.color;
     ctx.beginPath();
-    ctx.roundRect(-6, -9, 12, 18, 4);
+    drawRoundedRect(ctx, -6, -9, 12, 18, 4);
     ctx.fill();
 
-    // Head
     ctx.fillStyle = '#f1c27d';
     ctx.beginPath();
     ctx.arc(2, 0, 5.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Gun arm for armed NPCs
     if (this.role === 'cop' || this.role === 'target' || this.role === 'gang') {
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(5, 3, 9, 3);
@@ -368,6 +380,7 @@ class Pedestrian {
 
 window.VEHICLE_MODELS = VEHICLE_MODELS;
 window.WEAPONS = WEAPONS;
+window.drawRoundedRect = drawRoundedRect;
 window.Bullet = Bullet;
 window.Vehicle = Vehicle;
 window.Pedestrian = Pedestrian;

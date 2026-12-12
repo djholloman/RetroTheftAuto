@@ -24,6 +24,7 @@ class RetroTheftAutoGame {
     this.vehicles = [];
     this.peds = [];
     this.running = false;
+    this.gameOver = false;
     this.lastTime = 0;
 
     this.initPlayer();
@@ -37,7 +38,7 @@ class RetroTheftAutoGame {
   }
 
   initPlayer() {
-    const startPt = this.world.getRandomRoadPoint();
+    const startPt = this.world.getRandomSidewalkPoint();
     this.player = {
       x: startPt.x,
       y: startPt.y,
@@ -46,11 +47,16 @@ class RetroTheftAutoGame {
       maxHp: 100,
       armor: 50,
       maxArmor: 100,
+      lives: 3,
       cash: 500,
       wanted: 0,
       wantedTimer: 0,
       weaponIndex: 0,
       fireCooldown: 0,
+      invulnTimer: 1.5,
+      hurtFlash: 0,
+      knockbackVx: 0,
+      knockbackVy: 0,
       inVehicle: null
     };
   }
@@ -72,6 +78,17 @@ class RetroTheftAutoGame {
       const role = i % 9 === 0 ? 'gang' : 'civilian';
       this.peds.push(new Pedestrian(pt.x, pt.y, role));
     }
+  }
+
+  resetFullGame() {
+    this.gameOver = false;
+    this.bullets = [];
+    this.particles = [];
+    this.world.spawnPickups();
+    this.initPlayer();
+    this.populateTrafficAndPeds();
+    this.pager.reset();
+    this.setTicker('Welcome back to Anywhere City. Three lives on the clock—make them count.');
   }
 
   bindEvents() {
@@ -138,6 +155,9 @@ class RetroTheftAutoGame {
     document.getElementById('btn-start-game').addEventListener('click', () => {
       window.SFX.init();
       window.SFX.playPagerBeep();
+      if (this.gameOver) {
+        this.resetFullGame();
+      }
       document.getElementById('start-overlay').classList.add('hidden');
       if (!this.running) {
         this.running = true;
@@ -177,14 +197,22 @@ class RetroTheftAutoGame {
       const car = this.player.inVehicle;
       car.driver = null;
       this.player.inVehicle = null;
-      this.player.x = car.x + Math.cos(car.angle - Math.PI / 2) * 32;
-      this.player.y = car.y + Math.sin(car.angle - Math.PI / 2) * 32;
+      const exitX = car.x + Math.cos(car.angle - Math.PI / 2) * 34;
+      const exitY = car.y + Math.sin(car.angle - Math.PI / 2) * 34;
+      if (!this.world.collidesWithBuilding(exitX, exitY, 12)) {
+        this.player.x = exitX;
+        this.player.y = exitY;
+      } else {
+        this.player.x = car.x - Math.cos(car.angle - Math.PI / 2) * 34;
+        this.player.y = car.y - Math.sin(car.angle - Math.PI / 2) * 34;
+      }
+      this.player.invulnTimer = 0.65;
       return;
     }
 
     // Find nearest vehicle within hijack radius
     let nearest = null;
-    let bestDist = 62;
+    let bestDist = 66;
     for (const v of this.vehicles) {
       if (v.destroyed) continue;
       const d = Math.hypot(v.x - this.player.x, v.y - this.player.y);
@@ -196,7 +224,6 @@ class RetroTheftAutoGame {
 
     if (nearest) {
       if (nearest.driver === 'ai') {
-        // Eject AI driver
         const ejected = new Pedestrian(
           nearest.x + Math.cos(nearest.angle + Math.PI / 2) * 28,
           nearest.y + Math.sin(nearest.angle + Math.PI / 2) * 28,
@@ -206,6 +233,7 @@ class RetroTheftAutoGame {
         this.addWanted(nearest.isPolice ? 2 : 1);
       }
       nearest.driver = 'player';
+      nearest.speed = 0;
       this.player.inVehicle = nearest;
       window.SFX.playHorn();
       this.setTicker(`Hijacked ${nearest.name}! Press [SPACE] to drift, [F] to exit.`);
@@ -249,6 +277,11 @@ class RetroTheftAutoGame {
       });
     }
 
+    // Blast damage to player if on foot nearby
+    if (!this.player.inVehicle && Math.hypot(this.player.x - x, this.player.y - y) < radius) {
+      this.damagePlayer(65, 'Caught in an explosion!');
+    }
+
     // Blast damage to peds and vehicles
     for (const p of this.peds) {
       if (p.alive && Math.hypot(p.x - x, p.y - y) < radius) {
@@ -265,44 +298,76 @@ class RetroTheftAutoGame {
     }
   }
 
-  damagePlayer(amount) {
+  damagePlayer(amount, reason = '') {
+    if (this.player.invulnTimer > 0 || this.gameOver) return;
+
+    window.SFX.playHit();
+    this.player.hurtFlash = 0.35;
+
     if (this.player.armor > 0) {
       const absorbed = Math.min(this.player.armor, amount);
       this.player.armor -= absorbed;
       amount -= absorbed;
     }
     this.player.hp = Math.max(0, this.player.hp - amount);
+
+    if (reason && this.player.hp > 0) {
+      this.setTicker(reason);
+    }
+
     if (this.player.hp <= 0) {
       this.respawnPlayer();
     }
   }
 
   respawnPlayer() {
-    this.setTicker('WASTED! Hospitalized in Anywhere City (-$250 medical fee).');
+    window.SFX.playWasted();
     if (this.player.inVehicle) {
       this.player.inVehicle.driver = null;
       this.player.inVehicle = null;
     }
-    const pt = this.world.getRandomRoadPoint();
+
+    this.player.lives -= 1;
+
+    if (this.player.lives <= 0) {
+      this.player.lives = 0;
+      this.running = false;
+      this.gameOver = true;
+      this.updateHUD();
+      document.getElementById('modal-badge').textContent = 'OUT OF LIVES';
+      document.getElementById('modal-title').textContent = 'WASTED — GAME OVER';
+      document.getElementById('modal-subtitle').textContent = `FINAL CASH: $${this.player.cash.toLocaleString()} | JOBS: ${this.pager.completedCount}`;
+      document.getElementById('modal-desc').textContent = 'You ran out of lives in Anywhere City. Hit the streets again to settle the score.';
+      document.getElementById('btn-start-game').textContent = 'PLAY AGAIN';
+      document.getElementById('start-overlay').classList.remove('hidden');
+      return;
+    }
+
+    this.setTicker(`WASTED! ${this.player.lives} ${this.player.lives === 1 ? 'life' : 'lives'} remaining (-$250 hospital fee).`);
+    const pt = this.world.getRandomSidewalkPoint();
     this.player.x = pt.x;
     this.player.y = pt.y;
     this.player.hp = 100;
     this.player.armor = 25;
     this.player.wanted = 0;
+    this.player.invulnTimer = 2.5;
+    this.player.hurtFlash = 0.5;
+    this.player.knockbackVx = 0;
+    this.player.knockbackVy = 0;
     this.player.cash = Math.max(0, this.player.cash - 250);
   }
 
   update(dt) {
-    // Camera centers on player
     const camX = this.player.x - this.canvas.width / 2;
     const camY = this.player.y - this.canvas.height / 2;
 
-    // Aim angle toward mouse cursor
     const worldMouseX = camX + this.input.mouseX;
     const worldMouseY = camY + this.input.mouseY;
     const aimAngle = Math.atan2(worldMouseY - this.player.y, worldMouseX - this.player.x);
 
     this.player.fireCooldown = Math.max(0, this.player.fireCooldown - dt);
+    this.player.invulnTimer = Math.max(0, this.player.invulnTimer - dt);
+    this.player.hurtFlash = Math.max(0, this.player.hurtFlash - dt);
 
     // Wanted star decay
     if (this.player.wanted > 0) {
@@ -318,7 +383,7 @@ class RetroTheftAutoGame {
       const car = this.player.inVehicle;
       if (car.destroyed) {
         this.toggleVehicle();
-        this.damagePlayer(35);
+        this.damagePlayer(45, 'Your vehicle exploded!');
       } else {
         this.player.x = car.x;
         this.player.y = car.y;
@@ -334,12 +399,18 @@ class RetroTheftAutoGame {
       if (len > 0) {
         mx /= len;
         my /= len;
-        const speed = 210;
-        const nx = this.player.x + mx * speed * dt;
-        const ny = this.player.y + my * speed * dt;
-        if (!this.world.collidesWithBuilding(nx, this.player.y, 12)) this.player.x = nx;
-        if (!this.world.collidesWithBuilding(this.player.x, ny, 12)) this.player.y = ny;
       }
+      const speed = 210;
+      const vx = mx * speed + this.player.knockbackVx;
+      const vy = my * speed + this.player.knockbackVy;
+      const nx = this.player.x + vx * dt;
+      const ny = this.player.y + vy * dt;
+
+      if (!this.world.collidesWithBuilding(nx, this.player.y, 12)) this.player.x = nx;
+      if (!this.world.collidesWithBuilding(this.player.x, ny, 12)) this.player.y = ny;
+
+      this.player.knockbackVx *= Math.pow(0.002, dt);
+      this.player.knockbackVy *= Math.pow(0.002, dt);
     }
 
     // Drive-by or on-foot shooting
@@ -347,14 +418,16 @@ class RetroTheftAutoGame {
       this.fireWeapon(aimAngle);
     }
 
-    // Update Vehicles
+    // Update Vehicles & Check Pedestrian / Player Run-Over Collisions
     for (const v of this.vehicles) {
       v.update(dt, this.world, this.input, this.player, this.vehicles);
 
-      // Run over pedestrians at high speed
-      if (Math.abs(v.speed) > 155) {
+      const absSpeed = Math.abs(v.speed);
+
+      // Run over NPC pedestrians at high speed
+      if (absSpeed > 155) {
         for (const p of this.peds) {
-          if (p.alive && Math.hypot(p.x - v.x, p.y - v.y) < 22) {
+          if (p.alive && v.containsPoint(p.x, p.y, 10)) {
             p.alive = false;
             if (v.driver === 'player') {
               this.player.cash += 25;
@@ -362,6 +435,28 @@ class RetroTheftAutoGame {
               this.pager.registerMayhemPoint(this);
             }
           }
+        }
+      }
+
+      // Run over / hit the Player when on foot
+      if (!this.player.inVehicle && v !== this.player.inVehicle && v.containsPoint(this.player.x, this.player.y, 11)) {
+        // Push player out of the vehicle's hull so they don't get stuck inside it
+        const sideAngle = v.angle + (Math.sin(Math.atan2(this.player.y - v.y, this.player.x - v.x) - v.angle) >= 0 ? Math.PI / 2 : -Math.PI / 2);
+        const pushX = this.player.x + Math.cos(sideAngle) * 26;
+        const pushY = this.player.y + Math.sin(sideAngle) * 26;
+        if (!this.world.collidesWithBuilding(pushX, pushY, 12)) {
+          this.player.x = pushX;
+          this.player.y = pushY;
+        }
+
+        if (absSpeed > 75 && this.player.invulnTimer <= 0) {
+          // High-speed impact deals heavy damage (or instant lethal impact at top speed)
+          const impactDamage = absSpeed > 320 ? 110 : Math.round(28 + (absSpeed - 75) * 0.34);
+          this.player.knockbackVx = Math.cos(v.angle) * Math.sign(v.speed || 1) * 420;
+          this.player.knockbackVy = Math.sin(v.angle) * Math.sign(v.speed || 1) * 420;
+          this.damagePlayer(impactDamage, `RUN OVER by ${v.name}! (-${impactDamage} DMG)`);
+          this.player.invulnTimer = 0.85;
+          v.speed *= 0.65;
         }
       }
     }
@@ -379,7 +474,6 @@ class RetroTheftAutoGame {
       let hit = b.life <= 0 || this.world.collidesWithBuilding(b.x, b.y, b.radius);
 
       if (!hit && b.ownerType === 'player') {
-        // Check hit against pedestrians
         for (const p of this.peds) {
           if (p.alive && Math.hypot(p.x - b.x, p.y - b.y) < 14) {
             p.hp -= b.damage;
@@ -396,10 +490,9 @@ class RetroTheftAutoGame {
       }
 
       if (!hit && b.ownerType === 'player') {
-        // Check hit against vehicles
         for (const v of this.vehicles) {
           if (v === this.player.inVehicle || v.destroyed) continue;
-          if (Math.hypot(v.x - b.x, v.y - b.y) < 24) {
+          if (v.containsPoint(b.x, b.y, b.radius + 4)) {
             hit = true;
             const exploded = v.takeDamage(b.damage);
             if (exploded) {
@@ -448,6 +541,10 @@ class RetroTheftAutoGame {
         if (p.type === 'shotgun') this.player.weaponIndex = 2;
         if (p.type === 'rpg') this.player.weaponIndex = 3;
         if (p.type === 'cash') this.player.cash += 250;
+        if (p.type === 'life') {
+          this.player.lives = Math.min(9, this.player.lives + 1);
+          this.setTicker('1-UP! Extra life collected!');
+        }
       }
     }
 
@@ -482,6 +579,7 @@ class RetroTheftAutoGame {
   }
 
   updateHUD() {
+    document.getElementById('lives-display').textContent = `♥ x${this.player.lives}`;
     document.getElementById('cash-display').textContent = `$${String(this.player.cash).padStart(6, '0')}`;
     document.getElementById('health-bar').style.width = `${this.player.hp}%`;
     document.getElementById('armor-bar').style.width = `${this.player.armor}%`;
@@ -531,22 +629,25 @@ class RetroTheftAutoGame {
       p.render(ctx);
     }
 
-    // 4. Player on foot
+    // 4. Player on foot (with invulnerability blink after hit/respawn)
     if (!this.player.inVehicle) {
-      ctx.save();
-      ctx.translate(this.player.x, this.player.y);
-      ctx.rotate(this.player.angle);
-      ctx.fillStyle = '#05d9e8';
-      ctx.beginPath();
-      ctx.roundRect(-7, -10, 14, 20, 4);
-      ctx.fill();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(2, 0, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(6, 3, 11, 3);
-      ctx.restore();
+      const blinkSkip = this.player.invulnTimer > 0 && Math.floor(performance.now() / 80) % 2 === 0;
+      if (!blinkSkip) {
+        ctx.save();
+        ctx.translate(this.player.x, this.player.y);
+        ctx.rotate(this.player.angle);
+        ctx.fillStyle = '#05d9e8';
+        ctx.beginPath();
+        drawRoundedRect(ctx, -7, -10, 14, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(2, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(6, 3, 11, 3);
+        ctx.restore();
+      }
     }
 
     // 5. Vehicles
@@ -575,7 +676,15 @@ class RetroTheftAutoGame {
 
     ctx.restore();
 
-    // 9. Screen-space Directional Pager Arrow
+    // 9. Red damage vignette flash
+    if (this.player.hurtFlash > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 0, 60, ${Math.min(0.45, this.player.hurtFlash)})`;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.restore();
+    }
+
+    // 10. Screen-space Directional Pager Arrow
     const obj = this.pager.getObjectiveCoords(this.player);
     if (obj) {
       const dx = obj.x - this.player.x;
@@ -602,7 +711,7 @@ class RetroTheftAutoGame {
       }
     }
 
-    // 10. Radar Minimap
+    // 11. Radar Minimap
     this.renderMinimap();
   }
 
@@ -614,13 +723,11 @@ class RetroTheftAutoGame {
     mctx.fillStyle = '#0b0f17';
     mctx.fillRect(0, 0, size, size);
 
-    // Blocks
     mctx.fillStyle = '#252c3d';
     for (const b of this.world.blocks) {
       mctx.fillRect(b.x * scale, b.y * scale, b.w * scale, b.h * scale);
     }
 
-    // Pay-N-Spray
     mctx.fillStyle = '#05d9e8';
     for (const g of this.world.garages) {
       mctx.beginPath();
@@ -628,14 +735,12 @@ class RetroTheftAutoGame {
       mctx.fill();
     }
 
-    // Vehicles
     for (const v of this.vehicles) {
       if (v.destroyed) continue;
       mctx.fillStyle = v.isPolice ? '#3b82f6' : '#94a3b8';
       mctx.fillRect(v.x * scale - 1.5, v.y * scale - 1.5, 3, 3);
     }
 
-    // Active Quest Target Blip
     const obj = this.pager.getObjectiveCoords(this.player);
     if (obj) {
       mctx.fillStyle = obj.color;
@@ -644,7 +749,6 @@ class RetroTheftAutoGame {
       mctx.fill();
     }
 
-    // Player Dot
     mctx.fillStyle = '#39ff14';
     mctx.beginPath();
     mctx.arc(this.player.x * scale, this.player.y * scale, 3.5, 0, Math.PI * 2);
