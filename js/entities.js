@@ -93,6 +93,57 @@ class Vehicle {
     this.questTarget = false;
   }
 
+  // Exact circle-vs-oriented-box contact normal & penetration depth
+  collideCircle(px, py, radius = 12) {
+    const dx = px - this.x;
+    const dy = py - this.y;
+    const cos = Math.cos(-this.angle);
+    const sin = Math.sin(-this.angle);
+    const localX = dx * cos - dy * sin;
+    const localY = dx * sin + dy * cos;
+
+    const halfW = this.w * 0.5;
+    const halfH = this.h * 0.5;
+    const clampedX = Math.max(-halfW, Math.min(halfW, localX));
+    const clampedY = Math.max(-halfH, Math.min(halfH, localY));
+    const diffX = localX - clampedX;
+    const diffY = localY - clampedY;
+    const distSq = diffX * diffX + diffY * diffY;
+
+    if (distSq >= radius * radius) {
+      return null;
+    }
+
+    let nLocalX = 0;
+    let nLocalY = 0;
+    let penetration = 0;
+    const dist = Math.sqrt(distSq);
+
+    if (dist > 0.0001) {
+      nLocalX = diffX / dist;
+      nLocalY = diffY / dist;
+      penetration = radius - dist;
+    } else {
+      const penX = halfW - Math.abs(localX);
+      const penY = halfH - Math.abs(localY);
+      if (penX < penY) {
+        nLocalX = localX >= 0 ? 1 : -1;
+        penetration = penX + radius;
+      } else {
+        nLocalY = localY >= 0 ? 1 : -1;
+        penetration = penY + radius;
+      }
+    }
+
+    const wCos = Math.cos(this.angle);
+    const wSin = Math.sin(this.angle);
+    return {
+      nx: nLocalX * wCos - nLocalY * wSin,
+      ny: nLocalX * wSin + nLocalY * wCos,
+      penetration
+    };
+  }
+
   // Oriented bounding-box distance check so vehicle length & width both register hits accurately
   containsPoint(px, py, padding = 10) {
     const dx = px - this.x;

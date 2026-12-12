@@ -53,7 +53,7 @@ class RetroTheftAutoGame {
       wantedTimer: 0,
       weaponIndex: 0,
       fireCooldown: 0,
-      invulnTimer: 1.5,
+      invulnTimer: 0.35,
       hurtFlash: 0,
       knockbackVx: 0,
       knockbackVy: 0,
@@ -350,11 +350,46 @@ class RetroTheftAutoGame {
     this.player.hp = 100;
     this.player.armor = 25;
     this.player.wanted = 0;
-    this.player.invulnTimer = 2.5;
+    this.player.invulnTimer = 2.0;
     this.player.hurtFlash = 0.5;
     this.player.knockbackVx = 0;
     this.player.knockbackVy = 0;
     this.player.cash = Math.max(0, this.player.cash - 250);
+  }
+
+  resolvePlayerVehicleCollisions() {
+    if (this.player.inVehicle) return;
+
+    const playerRadius = 12;
+    for (const v of this.vehicles) {
+      const hit = v.collideCircle(this.player.x, this.player.y, playerRadius);
+      if (!hit) continue;
+
+      const absSpeed = Math.abs(v.speed);
+      const sepX = this.player.x + hit.nx * (hit.penetration + 2);
+      const sepY = this.player.y + hit.ny * (hit.penetration + 2);
+
+      if (!this.world.collidesWithBuilding(sepX, sepY, playerRadius)) {
+        this.player.x = sepX;
+        this.player.y = sepY;
+      } else {
+        // Push the vehicle back when the player is backed against a building so it cannot clip through
+        v.x -= hit.nx * (hit.penetration + 2);
+        v.y -= hit.ny * (hit.penetration + 2);
+      }
+
+      if (absSpeed > 25) {
+        const impactDamage = absSpeed > 240 ? 100 : Math.max(25, Math.round(25 + (absSpeed - 25) * 0.35));
+        const dirAngle = v.speed >= 0 ? v.angle : v.angle + Math.PI;
+        this.player.knockbackVx = Math.cos(dirAngle) * Math.min(540, 220 + absSpeed * 0.7);
+        this.player.knockbackVy = Math.sin(dirAngle) * Math.min(540, 220 + absSpeed * 0.7);
+        if (this.player.invulnTimer <= 0) {
+          this.damagePlayer(impactDamage, `RUN OVER by ${v.name}! (-${impactDamage} DMG)`);
+          this.player.invulnTimer = 0.65;
+        }
+        v.speed *= 0.75;
+      }
+    }
   }
 
   update(dt) {
@@ -418,7 +453,10 @@ class RetroTheftAutoGame {
       this.fireWeapon(aimAngle);
     }
 
-    // Update Vehicles & Check Pedestrian / Player Run-Over Collisions
+    // Resolve before moving vehicles so cars cannot step across the player on a single frame
+    this.resolvePlayerVehicleCollisions();
+
+    // Update Vehicles & Check Pedestrian Run-Over Collisions
     for (const v of this.vehicles) {
       v.update(dt, this.world, this.input, this.player, this.vehicles);
 
@@ -437,29 +475,10 @@ class RetroTheftAutoGame {
           }
         }
       }
-
-      // Run over / hit the Player when on foot
-      if (!this.player.inVehicle && v !== this.player.inVehicle && v.containsPoint(this.player.x, this.player.y, 11)) {
-        // Push player out of the vehicle's hull so they don't get stuck inside it
-        const sideAngle = v.angle + (Math.sin(Math.atan2(this.player.y - v.y, this.player.x - v.x) - v.angle) >= 0 ? Math.PI / 2 : -Math.PI / 2);
-        const pushX = this.player.x + Math.cos(sideAngle) * 26;
-        const pushY = this.player.y + Math.sin(sideAngle) * 26;
-        if (!this.world.collidesWithBuilding(pushX, pushY, 12)) {
-          this.player.x = pushX;
-          this.player.y = pushY;
-        }
-
-        if (absSpeed > 75 && this.player.invulnTimer <= 0) {
-          // High-speed impact deals heavy damage (or instant lethal impact at top speed)
-          const impactDamage = absSpeed > 320 ? 110 : Math.round(28 + (absSpeed - 75) * 0.34);
-          this.player.knockbackVx = Math.cos(v.angle) * Math.sign(v.speed || 1) * 420;
-          this.player.knockbackVy = Math.sin(v.angle) * Math.sign(v.speed || 1) * 420;
-          this.damagePlayer(impactDamage, `RUN OVER by ${v.name}! (-${impactDamage} DMG)`);
-          this.player.invulnTimer = 0.85;
-          v.speed *= 0.65;
-        }
-      }
     }
+
+    // Resolve after moving vehicles as well so incoming vehicles push and damage the player immediately
+    this.resolvePlayerVehicleCollisions();
 
     // Update Pedestrians
     for (const p of this.peds) {
