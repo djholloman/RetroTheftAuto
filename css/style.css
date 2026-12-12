@@ -141,7 +141,7 @@ body, html {
 .hud-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   background: rgba(12, 15, 24, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.15);
   padding: 6px 12px;
@@ -163,14 +163,6 @@ body, html {
   text-shadow: 0 0 10px #ff006e;
 }
 
-.lives-display {
-  font-size: 16px;
-  font-weight: 900;
-  color: #ff2a6d;
-  text-shadow: 0 0 8px rgba(255, 42, 109, 0.5);
-  letter-spacing: 1px;
-}
-
 .cash-display {
   font-size: 20px;
   font-weight: 900;
@@ -183,7 +175,7 @@ body, html {
   border: 1px solid rgba(255, 255, 255, 0.15);
   padding: 6px 10px;
   border-radius: 6px;
-  width: 210px;
+  width: 190px;
   display: flex;
   flex-direction: column;
   gap: 5px;
