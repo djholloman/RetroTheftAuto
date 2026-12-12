@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retro Theft Auto 2: Anywhere City '99</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top-Left Pager UI -->
+  <div id="pager-widget" class="pager-container" title="Click or press [P] to check Pager">
+    <div class="pager-header">
+      <span class="pager-brand">ZAIBATSU-LINK 99</span>
+      <span id="pager-led" class="pager-led"></span>
+    </div>
+    <div id="pager-screen" class="pager-screen">
+      <div id="pager-title" class="pager-title">NO ACTIVE JOB</div>
+      <div id="pager-body" class="pager-body">Press [P] or Click to accept syndicate contract...</div>
+      <div id="pager-meta" class="pager-meta">REWARD: $0 | TIME: --</div>
+    </div>
+    <div class="pager-controls">
+      <button id="btn-accept-quest" class="pager-btn">ACCEPT [P]</button>
+      <button id="btn-skip-quest" class="pager-btn secondary">NEXT</button>
+    </div>
+  </div>
+
+  <!-- Top-Right HUD -->
+  <div id="hud-top-right">
+    <div class="hud-row">
+      <div id="wanted-stars" class="wanted-stars">
+        <span class="star" data-star="1">★</span>
+        <span class="star" data-star="2">★</span>
+        <span class="star" data-star="3">★</span>
+        <span class="star" data-star="4">★</span>
+        <span class="star" data-star="5">★</span>
+      </div>
+      <div id="cash-display" class="cash-display">$000,500</div>
+    </div>
+    <div class="hud-bars">
+      <div class="bar-group">
+        <span class="bar-label">HP</span>
+        <div class="bar-track"><div id="health-bar" class="bar-fill hp"></div></div>
+      </div>
+      <div class="bar-group">
+        <span class="bar-label">ARM</span>
+        <div class="bar-track"><div id="armor-bar" class="bar-fill arm"></div></div>
+      </div>
+    </div>
+    <div id="weapon-box" class="weapon-box">
+      <span id="weapon-name">9MM PISTOL</span>
+      <span id="weapon-ammo">∞</span>
+    </div>
+    <canvas id="minimapCanvas" width="160" height="160"></canvas>
+  </div>
+
+  <!-- Bottom Radio / Notification Ticker -->
+  <div id="radio-banner">
+    <span class="radio-tag">HEAD RADIO FM</span>
+    <span id="status-ticker">Welcome to Anywhere City. Hijack a ride, watch your heat, and check your pager.</span>
+    <button id="btn-mute" class="mute-btn">SFX: ON</button>
+  </div>
+
+  <!-- Start / Respawn Overlay -->
+  <div id="start-overlay" class="overlay">
+    <div class="modal-card">
+      <div class="badge">TOP-DOWN ARCADE SANDBOX</div>
+      <h1>RETRO THEFT AUTO 2</h1>
+      <h2>ANYWHERE CITY '99</h2>
+      <p class="subtitle">Take syndicate hits on your pager, boost neon rides, and outrun the precinct.</p>
+      <div class="controls-grid">
+        <div><strong>WASD / Arrows</strong><span>Move / Drive</span></div>
+        <div><strong>Mouse + Click</strong><span>Aim &amp; Shoot</span></div>
+        <div><strong>F / Enter</strong><span>Enter / Exit Car</span></div>
+        <div><strong>Spacebar</strong><span>Handbrake / Drift</span></div>
+        <div><strong>1 - 4 / Scroll</strong><span>Switch Weapon</span></div>
+        <div><strong>P Key</strong><span>Pager Contracts</span></div>
+      </div>
+      <button id="btn-start-game" class="start-btn">ENTER ANYWHERE CITY</button>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/quests.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
