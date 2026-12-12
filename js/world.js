@@ -44,7 +44,6 @@ class CityWorld {
             color: '#132a1e'
           });
         } else {
-          // Subdivide block into 2-4 buildings
           const splitX = gx % 2 === 0;
           const subBlocks = splitX
             ? [
@@ -88,9 +87,9 @@ class CityWorld {
 
   spawnPickups() {
     const { roadWidth, cellSpan, gridSize } = CITY_CONFIG;
-    const types = ['health', 'armor', 'uzi', 'shotgun', 'rpg', 'cash'];
+    const types = ['health', 'armor', 'uzi', 'shotgun', 'rpg', 'cash', 'life'];
     this.pickups = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const gx = Math.floor(Math.random() * gridSize);
       const gy = Math.floor(Math.random() * gridSize);
       const onVerticalRoad = Math.random() > 0.5;
@@ -267,7 +266,8 @@ class CityWorld {
         uzi: '#ffbe0b',
         shotgun: '#fb5607',
         rpg: '#ff006e',
-        cash: '#39ff14'
+        cash: '#39ff14',
+        life: '#f43f5e'
       };
       ctx.fillStyle = colors[p.type] || '#fff';
       ctx.fill();
@@ -275,7 +275,7 @@ class CityWorld {
       ctx.font = 'bold 10px Courier New';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const icons = { health: '+', armor: 'A', uzi: 'U', shotgun: 'S', rpg: 'R', cash: '$' };
+      const icons = { health: '+', armor: 'A', uzi: 'U', shotgun: 'S', rpg: 'R', cash: '$', life: '♥' };
       ctx.fillText(icons[p.type] || '?', 0, 1);
       ctx.restore();
     }
@@ -289,7 +289,6 @@ class CityWorld {
     for (const b of this.blocks) {
       if (b.type !== 'building') continue;
 
-      // Cull offscreen buildings
       if (
         b.x + b.w < cam.x - 120 ||
         b.x > cam.x + cam.width + 120 ||
