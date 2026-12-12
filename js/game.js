@@ -91,31 +91,64 @@ class RetroTheftAutoGame {
     this.setTicker('Welcome back to Anywhere City. Three lives on the clock—make them count.');
   }
 
+  setKeyState(e, isDown) {
+    if (e.code) {
+      this.input.keys[e.code] = isDown;
+    }
+    const k = (e.key || '').toLowerCase();
+    if (k === 'w') this.input.keys['KeyW'] = isDown;
+    else if (k === 'a') this.input.keys['KeyA'] = isDown;
+    else if (k === 's') this.input.keys['KeyS'] = isDown;
+    else if (k === 'd') this.input.keys['KeyD'] = isDown;
+    else if (k === 'f') this.input.keys['KeyF'] = isDown;
+    else if (k === 'p') this.input.keys['KeyP'] = isDown;
+    else if (k === 'h') this.input.keys['KeyH'] = isDown;
+    else if (k === ' ') this.input.keys['Space'] = isDown;
+    else if (k === 'arrowup') this.input.keys['ArrowUp'] = isDown;
+    else if (k === 'arrowdown') this.input.keys['ArrowDown'] = isDown;
+    else if (k === 'arrowleft') this.input.keys['ArrowLeft'] = isDown;
+    else if (k === 'arrowright') this.input.keys['ArrowRight'] = isDown;
+  }
+
   bindEvents() {
     window.addEventListener('keydown', (e) => {
-      this.input.keys[e.code] = true;
+      const code = e.code;
+      const keyLower = (e.key || '').toLowerCase();
+      if (
+        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code) ||
+        ['w', 'a', 's', 'd', ' '].includes(keyLower)
+      ) {
+        e.preventDefault();
+      }
+
+      this.setKeyState(e, true);
 
       if (!this.running) return;
 
-      if (e.code === 'KeyF' || e.code === 'Enter') {
+      if (code === 'KeyF' || keyLower === 'f' || code === 'Enter') {
         this.toggleVehicle();
-      } else if (e.code === 'KeyP') {
+      } else if (code === 'KeyP' || keyLower === 'p') {
         this.pager.acceptContract(this);
-      } else if (e.code === 'Digit1') {
+      } else if (code === 'Digit1' || e.key === '1') {
         this.player.weaponIndex = 0;
-      } else if (e.code === 'Digit2') {
+      } else if (code === 'Digit2' || e.key === '2') {
         this.player.weaponIndex = 1;
-      } else if (e.code === 'Digit3') {
+      } else if (code === 'Digit3' || e.key === '3') {
         this.player.weaponIndex = 2;
-      } else if (e.code === 'Digit4') {
+      } else if (code === 'Digit4' || e.key === '4') {
         this.player.weaponIndex = 3;
-      } else if (e.code === 'KeyH' && this.player.inVehicle) {
+      } else if ((code === 'KeyH' || keyLower === 'h') && this.player.inVehicle) {
         window.SFX.playHorn();
       }
     });
 
     window.addEventListener('keyup', (e) => {
-      this.input.keys[e.code] = false;
+      this.setKeyState(e, false);
+    });
+
+    window.addEventListener('blur', () => {
+      this.input.keys = {};
+      this.input.mouseDown = false;
     });
 
     window.addEventListener('mousemove', (e) => {
