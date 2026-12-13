@@ -44,7 +44,6 @@ class CityWorld {
             color: '#132a1e'
           });
         } else {
-          // Subdivide block into 2-4 buildings
           const splitX = gx % 2 === 0;
           const subBlocks = splitX
             ? [
@@ -88,9 +87,9 @@ class CityWorld {
 
   spawnPickups() {
     const { roadWidth, cellSpan, gridSize } = CITY_CONFIG;
-    const types = ['health', 'armor', 'uzi', 'shotgun', 'rpg', 'cash'];
+    const types = ['health', 'armor', 'uzi', 'shotgun', 'rpg', 'cash', 'life'];
     this.pickups = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const gx = Math.floor(Math.random() * gridSize);
       const gy = Math.floor(Math.random() * gridSize);
       const onVerticalRoad = Math.random() > 0.5;
@@ -128,15 +127,23 @@ class CityWorld {
 
   getRandomSidewalkPoint() {
     const { gridSize, roadWidth, cellSpan, blockSize } = CITY_CONFIG;
-    const gx = Math.floor(Math.random() * gridSize);
-    const gy = Math.floor(Math.random() * gridSize);
-    const bx = roadWidth + gx * cellSpan;
-    const by = roadWidth + gy * cellSpan;
-    const side = Math.floor(Math.random() * 4);
-    if (side === 0) return { x: bx + Math.random() * blockSize, y: by + 8 };
-    if (side === 1) return { x: bx + Math.random() * blockSize, y: by + blockSize - 8 };
-    if (side === 2) return { x: bx + 8, y: by + Math.random() * blockSize };
-    return { x: bx + blockSize - 8, y: by + Math.random() * blockSize };
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const gx = Math.floor(Math.random() * gridSize);
+      const gy = Math.floor(Math.random() * gridSize);
+      const bx = roadWidth + gx * cellSpan;
+      const by = roadWidth + gy * cellSpan;
+      const side = Math.floor(Math.random() * 4);
+      let pt;
+      if (side === 0) pt = { x: bx + 16 + Math.random() * (blockSize - 32), y: by + 6 };
+      else if (side === 1) pt = { x: bx + 16 + Math.random() * (blockSize - 32), y: by + blockSize - 6 };
+      else if (side === 2) pt = { x: bx + 6, y: by + 16 + Math.random() * (blockSize - 32) };
+      else pt = { x: bx + blockSize - 6, y: by + 16 + Math.random() * (blockSize - 32) };
+
+      if (!this.collidesWithBuilding(pt.x, pt.y, 16)) {
+        return pt;
+      }
+    }
+    return { x: roadWidth * 0.5, y: roadWidth * 0.5 };
   }
 
   collidesWithBuilding(x, y, radius) {
@@ -267,7 +274,8 @@ class CityWorld {
         uzi: '#ffbe0b',
         shotgun: '#fb5607',
         rpg: '#ff006e',
-        cash: '#39ff14'
+        cash: '#39ff14',
+        life: '#f43f5e'
       };
       ctx.fillStyle = colors[p.type] || '#fff';
       ctx.fill();
@@ -275,7 +283,7 @@ class CityWorld {
       ctx.font = 'bold 10px Courier New';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const icons = { health: '+', armor: 'A', uzi: 'U', shotgun: 'S', rpg: 'R', cash: '$' };
+      const icons = { health: '+', armor: 'A', uzi: 'U', shotgun: 'S', rpg: 'R', cash: '$', life: '♥' };
       ctx.fillText(icons[p.type] || '?', 0, 1);
       ctx.restore();
     }
@@ -289,7 +297,6 @@ class CityWorld {
     for (const b of this.blocks) {
       if (b.type !== 'building') continue;
 
-      // Cull offscreen buildings
       if (
         b.x + b.w < cam.x - 120 ||
         b.x > cam.x + cam.width + 120 ||
