@@ -13,12 +13,6 @@ class PagerQuestManager {
     this.generateContract();
   }
 
-  reset() {
-    this.activeQuest = null;
-    this.completedCount = 0;
-    this.generateContract();
-  }
-
   generateContract() {
     const templates = [
       {

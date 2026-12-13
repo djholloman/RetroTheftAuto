@@ -77,14 +77,6 @@ class SoundEngine {
     noise.start(now);
   }
 
-  playHit() {
-    this.playTone(165, 55, 0.16, 'sawtooth', 0.22);
-  }
-
-  playWasted() {
-    this.playTone(300, 70, 0.55, 'sawtooth', 0.22);
-  }
-
   playPagerBeep() {
     this.playTone(1320, 1320, 0.08, 'square', 0.08);
     setTimeout(() => this.playTone(1760, 1760, 0.12, 'square', 0.08), 100);
