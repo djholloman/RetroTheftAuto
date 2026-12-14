@@ -59,10 +59,14 @@
   <div id="radio-banner">
     <span class="radio-tag">HEAD RADIO FM</span>
     <span id="status-ticker">Welcome to Anywhere City. Hijack a ride, watch your heat, and check your pager.</span>
-    <button id="btn-mute" class="mute-btn">SFX: ON</button>
+    <div class="banner-actions">
+      <button id="btn-unstuck" class="mute-btn unstuck-btn" title="Move to nearest clear road [U]">UNSTUCK [U]</button>
+      <button id="btn-pause" class="mute-btn pause-btn" title="Pause / Resume [Esc]">PAUSE [ESC]</button>
+      <button id="btn-mute" class="mute-btn">SFX: ON</button>
+    </div>
   </div>
 
-  <!-- Start / Respawn Overlay -->
+  <!-- Start Overlay -->
   <div id="start-overlay" class="overlay">
     <div class="modal-card">
       <div class="badge">TOP-DOWN ARCADE SANDBOX</div>
@@ -75,9 +79,23 @@
         <div><strong>F / Enter</strong><span>Enter / Exit Car</span></div>
         <div><strong>Spacebar</strong><span>Handbrake / Drift</span></div>
         <div><strong>1 - 4 / Scroll</strong><span>Switch Weapon</span></div>
-        <div><strong>P Key</strong><span>Pager Contracts</span></div>
+        <div><strong>P / Esc / U</strong><span>Pager / Pause / Unstuck</span></div>
       </div>
       <button id="btn-start-game" class="start-btn">ENTER ANYWHERE CITY</button>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="modal-card pause-card">
+      <div class="badge">GAME PAUSED</div>
+      <h1>PAUSED</h1>
+      <h2>ANYWHERE CITY '99</h2>
+      <p class="subtitle">Take a breather—the precinct and syndicate contracts are frozen on the clock.</p>
+      <div class="pause-actions">
+        <button id="btn-resume-game" class="start-btn">RESUME [ESC]</button>
+        <button id="btn-pause-unstuck" class="secondary-modal-btn">UNSTUCK TO ROAD [U]</button>
+      </div>
     </div>
   </div>
 
