@@ -1,4 +1,4 @@
-# Retro Theft Auto 2: Anywhere City '99
+# Retro Theft Auto: Anywhere City '99
 
 A browser-based, top-down 2D/2.5D open-world action sandbox inspired by *Grand Theft Auto 2*. Built with zero external dependencies using vanilla HTML5 Canvas, CSS3, ES6 JavaScript, and procedural Web Audio API sound effects—ready to deploy directly to **GitHub Pages**.
 
@@ -45,24 +45,3 @@ retro-theft-auto-2/
 | **1 - 4** or **Mouse Wheel** | Switch weapons |
 | **P** | Accept active Pager contract |
 | **H** | Honk horn (while driving) |
-
----
-
-## Deploying to GitHub Pages
-
-1. **Create a new repository** on GitHub (e.g., `retro-theft-auto-2`).
-2. **Upload the files** from this repository (preserving the `index.html`, `css/`, and `js/` structure) to the root of your `main` branch:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit: Retro Theft Auto 2"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/retro-theft-auto-2.git
-   git push -u origin main
-   ```
-3. **Enable GitHub Pages:**
-   - Open your repository on GitHub and go to **Settings → Pages**.
-   - Under **Build and deployment → Source**, select **Deploy from a branch**.
-   - Under **Branch**, choose **`main`** and **`/ (root)`**, then click **Save**.
-4. Wait ~30–60 seconds for the build to complete, then open your live game at:
-   `https://<your-username>.github.io/retro-theft-auto-2/`
